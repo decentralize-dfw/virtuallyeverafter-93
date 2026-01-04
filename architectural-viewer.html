@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Architectural Visualization</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+            overflow: hidden;
+            background: #000;
+            color: #fff;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100vh;
+        }
+
+        .ui-panel {
+            position: fixed;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            padding: 16px;
+            z-index: 100;
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+
+        .controls-panel {
+            top: 20px;
+            left: 20px;
+            min-width: 200px;
+        }
+
+        .info-panel {
+            bottom: 20px;
+            left: 20px;
+            max-width: 320px;
+        }
+
+        .view-controls {
+            top: 20px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #fff;
+            padding: 10px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            text-align: center;
+            letter-spacing: 0.3px;
+        }
+
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: rgba(255, 255, 255, 0.3);
+            transform: translateY(-1px);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn.active {
+            background: rgba(255, 255, 255, 0.25);
+            border-color: rgba(255, 255, 255, 0.4);
+        }
+
+        .section-title {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: rgba(255, 255, 255, 0.5);
+            margin-bottom: 12px;
+            font-weight: 600;
+        }
+
+        .button-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-bottom: 16px;
+        }
+
+        .button-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .info-text {
+            font-size: 14px;
+            line-height: 1.6;
+            color: rgba(255, 255, 255, 0.85);
+        }
+
+        .info-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            letter-spacing: -0.2px;
+        }
+
+        .info-subtitle {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+            margin-bottom: 16px;
+        }
+
+        .loading-screen {
+            position: fixed;
+            inset: 0;
+            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            transition: opacity 0.6s ease;
+        }
+
+        .loading-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .loading-content {
+            text-align: center;
+        }
+
+        .loading-spinner {
+            width: 40px;
+            height: 40px;
+            margin: 0 auto 20px;
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.7);
+            letter-spacing: 0.5px;
+        }
+
+        .slider-control {
+            margin-top: 8px;
+        }
+
+        .slider-label {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.6);
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            background: #fff;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            background: #fff;
+            border-radius: 50%;
+            cursor: pointer;
+            border: none;
+        }
+
+        .hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="loading-screen" id="loadingScreen">
+        <div class="loading-content">
+            <div class="loading-spinner"></div>
+            <div class="loading-text">Loading Experience</div>
+        </div>
+    </div>
+
+    <div class="ui-panel controls-panel" id="controlsPanel">
+        <div class="section-title">Views</div>
+        <div class="button-group" id="viewButtons"></div>
+
+        <div class="section-title">Models</div>
+        <div class="button-group" id="modelButtons"></div>
+    </div>
+
+    <div class="ui-panel info-panel" id="infoPanel">
+        <div class="info-title">Urban Development</div>
+        <div class="info-subtitle">Residential Complex</div>
+        <div class="info-text">
+            A contemporary architectural exploration of urban density and spatial relationships.
+        </div>
+    </div>
+
+    <div class="ui-panel view-controls">
+        <button class="btn" id="resetView">Reset View</button>
+        <button class="btn" id="fullscreenBtn">Fullscreen</button>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/"
+        }
+    }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+        import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+
+        class ArchitecturalViewer {
+            constructor() {
+                this.scene = null;
+                this.camera = null;
+                this.renderer = null;
+                this.controls = null;
+                this.models = [];
+                this.loadedModels = new Map();
+                this.currentView = 'overview';
+
+                this.config = {
+                    models: [
+                        {
+                            id: 'city',
+                            url: 'https://raw.githubusercontent.com/decentralize-dfw/vea-randomfiles/main/DEMO2city-opt-v2.glb',
+                            name: 'Urban Context',
+                            position: [0, 0, 0],
+                            visible: true
+                        },
+                        {
+                            id: 'facade',
+                            url: 'https://raw.githubusercontent.com/decentralize-dfw/vea-randomfiles/main/DEMO2city-whitefacade-v3.glb',
+                            name: 'White Facade',
+                            position: [0, 0, 0],
+                            visible: false
+                        },
+                        {
+                            id: 'metal',
+                            url: 'https://raw.githubusercontent.com/decentralize-dfw/vea-randomfiles/main/DEMO2city-metal-v1.glb',
+                            name: 'Metal Variation',
+                            position: [0, 0, 0],
+                            visible: false
+                        },
+                        {
+                            id: 'residential',
+                            url: 'https://raw.githubusercontent.com/decentralize-dfw/vea-randomfiles/main/DEMO2kopuk-normalfacade-opt-v5.glb',
+                            name: 'Residential Unit',
+                            position: [0, 0, 0],
+                            visible: true
+                        }
+                    ],
+                    views: [
+                        {
+                            id: 'overview',
+                            name: 'Overview',
+                            position: [25, 18, 25],
+                            target: [0, 4, 0],
+                            fov: 45
+                        },
+                        {
+                            id: 'aerial',
+                            name: 'Aerial',
+                            position: [0, 40, 15],
+                            target: [0, 0, 0],
+                            fov: 40
+                        },
+                        {
+                            id: 'street',
+                            name: 'Street Level',
+                            position: [15, 2, 15],
+                            target: [0, 3, 0],
+                            fov: 50
+                        },
+                        {
+                            id: 'detail',
+                            name: 'Detail',
+                            position: [8, 8, 8],
+                            target: [0, 6, 0],
+                            fov: 35
+                        }
+                    ],
+                    camera: {
+                        fov: 45,
+                        near: 0.1,
+                        far: 1000
+                    },
+                    controls: {
+                        enableDamping: true,
+                        dampingFactor: 0.08,
+                        minDistance: 5,
+                        maxDistance: 80,
+                        maxPolarAngle: Math.PI * 0.48,
+                        minPolarAngle: Math.PI * 0.1,
+                        rotateSpeed: 0.5,
+                        zoomSpeed: 0.8,
+                        panSpeed: 0.5
+                    }
+                };
+
+                this.init();
+            }
+
+            init() {
+                this.setupScene();
+                this.setupCamera();
+                this.setupRenderer();
+                this.setupControls();
+                this.setupLights();
+                this.setupEnvironment();
+                this.setupUI();
+                this.setupEventListeners();
+                this.loadModels();
+                this.animate();
+            }
+
+            setupScene() {
+                this.scene = new THREE.Scene();
+                this.scene.fog = new THREE.Fog(0x000000, 50, 200);
+            }
+
+            setupCamera() {
+                const aspect = window.innerWidth / window.innerHeight;
+                this.camera = new THREE.PerspectiveCamera(
+                    this.config.camera.fov,
+                    aspect,
+                    this.config.camera.near,
+                    this.config.camera.far
+                );
+
+                const view = this.config.views[0];
+                this.camera.position.set(...view.position);
+            }
+
+            setupRenderer() {
+                this.renderer = new THREE.WebGLRenderer({
+                    antialias: true,
+                    alpha: false,
+                    powerPreference: 'high-performance'
+                });
+
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                this.renderer.shadowMap.enabled = true;
+                this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                this.renderer.toneMappingExposure = 1.0;
+                this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+                document.body.appendChild(this.renderer.domElement);
+            }
+
+            setupControls() {
+                this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+
+                Object.assign(this.controls, this.config.controls);
+
+                const view = this.config.views[0];
+                this.controls.target.set(...view.target);
+                this.controls.update();
+            }
+
+            setupLights() {
+                const ambient = new THREE.AmbientLight(0xffffff, 0.4);
+                this.scene.add(ambient);
+
+                const sun = new THREE.DirectionalLight(0xffffff, 2.5);
+                sun.position.set(30, 40, 20);
+                sun.castShadow = true;
+
+                sun.shadow.camera.left = -50;
+                sun.shadow.camera.right = 50;
+                sun.shadow.camera.top = 50;
+                sun.shadow.camera.bottom = -50;
+                sun.shadow.camera.near = 1;
+                sun.shadow.camera.far = 150;
+                sun.shadow.mapSize.width = 2048;
+                sun.shadow.mapSize.height = 2048;
+                sun.shadow.bias = -0.0005;
+                sun.shadow.normalBias = 0.02;
+
+                this.scene.add(sun);
+
+                const fillLight = new THREE.DirectionalLight(0x4488ff, 0.8);
+                fillLight.position.set(-20, 10, -20);
+                this.scene.add(fillLight);
+
+                const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 0.3);
+                hemi.position.set(0, 50, 0);
+                this.scene.add(hemi);
+            }
+
+            setupEnvironment() {
+                const loader = new RGBELoader();
+                const hdriUrl = 'https://raw.githubusercontent.com/decentralize-dfw/vea_001/main/RealismHDRI-_equirectangular-jpg_VR360_neon_drenched_skyscrapers_1656103290_10361044.hdr';
+
+                loader.load(hdriUrl, (texture) => {
+                    texture.mapping = THREE.EquirectangularReflectionMapping;
+                    this.scene.environment = texture;
+                    this.scene.background = texture;
+                    this.scene.backgroundIntensity = 0.3;
+                    this.scene.environmentIntensity = 0.6;
+                }, undefined, (error) => {
+                    console.error('HDRI loading failed:', error);
+                    this.scene.background = new THREE.Color(0x0a0a0a);
+                });
+            }
+
+            async loadModels() {
+                const dracoLoader = new DRACOLoader();
+                dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
+                dracoLoader.setDecoderConfig({ type: 'js' });
+
+                const gltfLoader = new GLTFLoader();
+                gltfLoader.setDRACOLoader(dracoLoader);
+
+                const loadPromises = this.config.models.map(modelConfig => {
+                    return new Promise((resolve, reject) => {
+                        gltfLoader.load(
+                            modelConfig.url,
+                            (gltf) => {
+                                const model = gltf.scene;
+                                model.position.set(...modelConfig.position);
+                                model.visible = modelConfig.visible;
+
+                                model.traverse((child) => {
+                                    if (child.isMesh) {
+                                        child.castShadow = true;
+                                        child.receiveShadow = true;
+
+                                        if (child.material) {
+                                            child.material.envMapIntensity = 1.0;
+                                            child.material.needsUpdate = true;
+                                        }
+                                    }
+                                });
+
+                                this.scene.add(model);
+                                this.loadedModels.set(modelConfig.id, model);
+                                resolve(model);
+                            },
+                            undefined,
+                            reject
+                        );
+                    });
+                });
+
+                try {
+                    await Promise.all(loadPromises);
+                    this.hideLoading();
+                } catch (error) {
+                    console.error('Model loading error:', error);
+                }
+            }
+
+            setupUI() {
+                const viewButtonsContainer = document.getElementById('viewButtons');
+                this.config.views.forEach((view, index) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'btn' + (index === 0 ? ' active' : '');
+                    btn.textContent = view.name;
+                    btn.addEventListener('click', () => this.setView(view.id));
+                    viewButtonsContainer.appendChild(btn);
+                });
+
+                const modelButtonsContainer = document.getElementById('modelButtons');
+                this.config.models.forEach((model, index) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'btn' + (model.visible ? ' active' : '');
+                    btn.textContent = model.name;
+                    btn.addEventListener('click', () => this.toggleModel(model.id));
+                    modelButtonsContainer.appendChild(btn);
+                });
+            }
+
+            setupEventListeners() {
+                window.addEventListener('resize', () => this.onResize());
+
+                document.getElementById('resetView').addEventListener('click', () => {
+                    this.setView(this.config.views[0].id);
+                });
+
+                document.getElementById('fullscreenBtn').addEventListener('click', () => {
+                    if (!document.fullscreenElement) {
+                        document.documentElement.requestFullscreen();
+                    } else {
+                        document.exitFullscreen();
+                    }
+                });
+            }
+
+            setView(viewId) {
+                const view = this.config.views.find(v => v.id === viewId);
+                if (!view) return;
+
+                this.currentView = viewId;
+
+                const targetPos = new THREE.Vector3(...view.position);
+                const targetLookAt = new THREE.Vector3(...view.target);
+                const startPos = this.camera.position.clone();
+                const startLookAt = this.controls.target.clone();
+                const startFov = this.camera.fov;
+
+                const duration = 1500;
+                const startTime = Date.now();
+
+                const animate = () => {
+                    const elapsed = Date.now() - startTime;
+                    const progress = Math.min(elapsed / duration, 1);
+                    const eased = this.easeInOutCubic(progress);
+
+                    this.camera.position.lerpVectors(startPos, targetPos, eased);
+                    this.controls.target.lerpVectors(startLookAt, targetLookAt, eased);
+                    this.camera.fov = THREE.MathUtils.lerp(startFov, view.fov, eased);
+                    this.camera.updateProjectionMatrix();
+                    this.controls.update();
+
+                    if (progress < 1) {
+                        requestAnimationFrame(animate);
+                    }
+                };
+
+                animate();
+
+                document.querySelectorAll('#viewButtons .btn').forEach((btn, index) => {
+                    btn.classList.toggle('active', this.config.views[index].id === viewId);
+                });
+            }
+
+            toggleModel(modelId) {
+                const model = this.loadedModels.get(modelId);
+                if (!model) return;
+
+                model.visible = !model.visible;
+
+                const btn = Array.from(document.querySelectorAll('#modelButtons .btn'))
+                    .find(b => b.textContent === this.config.models.find(m => m.id === modelId).name);
+
+                if (btn) {
+                    btn.classList.toggle('active', model.visible);
+                }
+            }
+
+            easeInOutCubic(t) {
+                return t < 0.5
+                    ? 4 * t * t * t
+                    : 1 - Math.pow(-2 * t + 2, 3) / 2;
+            }
+
+            hideLoading() {
+                const loadingScreen = document.getElementById('loadingScreen');
+                loadingScreen.classList.add('hidden');
+                setTimeout(() => {
+                    loadingScreen.style.display = 'none';
+                }, 600);
+            }
+
+            onResize() {
+                const aspect = window.innerWidth / window.innerHeight;
+                this.camera.aspect = aspect;
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+
+            animate() {
+                requestAnimationFrame(() => this.animate());
+
+                if (this.controls.enableDamping) {
+                    this.controls.update();
+                }
+
+                this.renderer.render(this.scene, this.camera);
+            }
+        }
+
+        new ArchitecturalViewer();
+    </script>
+</body>
+</html>
